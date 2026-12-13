@@ -77,6 +77,7 @@ async function configureLanguageServer(): Promise<void> {
 	// contract and would silently produce host-mode embedded diagnostics.
 	if (!(await cliMeetsMinimum(cli))) {
 		output.appendLine(`baby-skink: ${cli} is missing or older than ${MINIMUM_CLI_VERSION}; language-server integration disabled`);
+		vscode.window.showWarningMessage(`Baby-Skink language support requires baby-skink ${MINIMUM_CLI_VERSION}+; the CLI at ${cli} is unavailable or too old.`);
 		return;
 	}
 	const extension = vscode.extensions.getExtension('skink-lang.skink-lang');
