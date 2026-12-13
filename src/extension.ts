@@ -73,6 +73,12 @@ async function configureLanguageServer(): Promise<void> {
 	if (!cli) {
 		return;
 	}
+	// Do not configure the LSP with a pre-0.2 CLI: it lacks the project
+	// contract and would silently produce host-mode embedded diagnostics.
+	if (!(await cliMeetsMinimum(cli))) {
+		output.appendLine(`baby-skink: ${cli} is missing or older than ${MINIMUM_CLI_VERSION}; language-server integration disabled`);
+		return;
+	}
 	const extension = vscode.extensions.getExtension('skink-lang.skink-lang');
 	if (!extension) {
 		vscode.window.showWarningMessage('Baby-Skink requires the skink-lang.skink-lang extension for language support.');
@@ -172,6 +178,16 @@ function runCapture(command: string, args: string[], cwd?: string): Promise<CliR
 		child.on('error', reject);
 		child.on('close', (code) => resolve({ code: code ?? 1, stdout, stderr }));
 	});
+}
+
+async function cliMeetsMinimum(cli: string): Promise<boolean> {
+	try {
+		const result = await runCapture(cli, ['--version']);
+		const version = cliVersion(result.stdout);
+		return result.code === 0 && version !== undefined && compareVersions(version, MINIMUM_CLI_VERSION) >= 0;
+	} catch (_) {
+		return false;
+	}
 }
 
 async function requireCli(): Promise<string | undefined> {
