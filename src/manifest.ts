@@ -8,6 +8,7 @@ export interface BabyProjectManifest {
 	board?: string;
 	port?: string;
 	baud?: number;
+	entry?: string;
 }
 
 interface SectionRange {
@@ -99,6 +100,13 @@ export function parseBabyManifest(text: string, manifestPath: string, root: stri
 		return undefined;
 	}
 	const project: BabyProjectManifest = { manifestPath, root };
+	const packageRange = sectionRange(lines, 'package');
+	if (packageRange) {
+		const entryLine = keyLine(lines, packageRange, 'entry');
+		if (entryLine >= 0) {
+			project.entry = parseStringValue(lines[entryLine]);
+		}
+	}
 	for (let i = range.start + 1; i < range.end; i++) {
 		const line = lines[i];
 		if (/^\s*board\s*=/.test(stripComment(line))) {

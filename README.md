@@ -28,6 +28,10 @@ port = "/dev/ttyACM0"
 baud = 115200
 ```
 
+`[package].entry` remains the optional source entry point and defaults to
+`main.skink`; project scaffolding respects an existing entry instead of
+creating a second, unused source file.
+
 The section's presence — not the `.skink` file extension — selects the
 embedded toolchain. A nearer `skink.toml` without `[baby-skink]` shadows an
 outer embedded project, so host tools and firmware can coexist in one

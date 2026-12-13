@@ -596,6 +596,14 @@ async function openMonitor(): Promise<void> {
 }
 
 
+export function projectEntryPath(root: string, entry: string | undefined): string | undefined {
+	const resolved = path.resolve(root, entry || 'main.skink');
+	if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+		return undefined;
+	}
+	return resolved;
+}
+
 async function newProject(): Promise<void> {
 	const folder = await pickWorkspaceFolder();
 	const cli = await requireCli();
@@ -617,12 +625,16 @@ async function newProject(): Promise<void> {
 	}
 	fs.writeFileSync(manifestPath, upsertBabyKey(text, 'board', board));
 
-	const mainPath = path.join(root, 'main.skink');
-	if (!fs.existsSync(mainPath)) {
+	const updatedProject = parseManifestFile(manifestPath);
+	const mainPath = projectEntryPath(root, updatedProject?.entry);
+	if (mainPath && !fs.existsSync(mainPath)) {
+		fs.mkdirSync(path.dirname(mainPath), { recursive: true });
 		fs.writeFileSync(mainPath, scaffoldMainSource());
 	}
 	refreshStatus();
-	const doc = await vscode.workspace.openTextDocument(mainPath);
-	await vscode.window.showTextDocument(doc);
+	if (mainPath && fs.existsSync(mainPath)) {
+		const doc = await vscode.workspace.openTextDocument(mainPath);
+		await vscode.window.showTextDocument(doc);
+	}
 	vscode.window.showInformationMessage(`Baby-Skink project initialized for ${board}.`);
 }

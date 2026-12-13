@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { babyStatusText, findProjectForFile, nearestManifestPath, scaffoldMainSource } from './extension';
+import { babyStatusText, findProjectForFile, nearestManifestPath, projectEntryPath, scaffoldMainSource } from './extension';
 
 
 describe('findProjectForFile', () => {
@@ -49,6 +49,19 @@ describe('findProjectForFile', () => {
 		}
 	});
 
+});
+
+
+describe('projectEntryPath', () => {
+	it('defaults to main.skink and resolves nested package entries inside the project', () => {
+		assert.strictEqual(projectEntryPath('/p', undefined), path.resolve('/p', 'main.skink'));
+		assert.strictEqual(projectEntryPath('/p', 'src/app.skink'), path.resolve('/p', 'src/app.skink'));
+	});
+
+	it('refuses entry paths outside the project root', () => {
+		assert.strictEqual(projectEntryPath('/p', '../outside.skink'), undefined);
+		assert.strictEqual(projectEntryPath('/p', '/tmp/outside.skink'), undefined);
+	});
 });
 
 describe('babyStatusText', () => {

@@ -2,14 +2,15 @@ import * as assert from 'assert';
 import { hasBabySection, parseBabyManifest, upsertBabyKey } from './manifest';
 
 describe('baby-skink manifest helpers', () => {
-	it('parses board, port, and baud from the baby-skink section only', () => {
-		const parsed = parseBabyManifest('[package]\nname="x"\n\n[baby-skink]\nboard = "arduino/uno" # uno\nport = "/dev/ttyACM0"\nbaud = 57600\n', '/x/skink.toml', '/x');
+	it('parses embedded keys and the generic package entry', () => {
+		const parsed = parseBabyManifest('[package]\nname="x"\nentry = "src/app.skink"\n\n[baby-skink]\nboard = "arduino/uno" # uno\nport = "/dev/ttyACM0"\nbaud = 57600\n', '/x/skink.toml', '/x');
 		assert.deepStrictEqual(parsed, {
 			manifestPath: '/x/skink.toml',
 			root: '/x',
 			board: 'arduino/uno',
 			port: '/dev/ttyACM0',
 			baud: 57600,
+			entry: 'src/app.skink',
 		});
 	});
 
