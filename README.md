@@ -67,6 +67,43 @@ All commands are prefixed with `Baby-Skink:` in the command palette:
   Baby-Skink projects. Defaults to `false`; embedded projects always show
   their status.
 
+## Local installation order
+
+The base Skink extension is not assumed to be available from the Marketplace.
+For a local development install, install all three pieces explicitly:
+
+1. Install the Baby-Skink CLI 0.2.0+ from its local archive, for example:
+
+   ```sh
+   bash /path/to/baby-skink/install.sh \
+     --archive /path/to/baby-skink/dist/baby-skink-0.2.0-linux-x86_64.tar.gz \
+     --prefix "$HOME/.local/baby-skink" --no-shell-rc
+   ```
+
+   Either put `$HOME/.local/baby-skink/bin` on `PATH` or set
+   `baby-skink.cliPath` to `$HOME/.local/baby-skink/bin/baby-skink`.
+
+2. Install the updated `skink-lsp` binary (the Baby-Skink project-aware
+   implementation), for example:
+
+   ```sh
+   make -C /path/to/tools/skink-lsp install PREFIX="$HOME/.local/skink"
+   ```
+
+   Alternatively set VS Code's `skink.lspPath` directly to the freshly built
+   `tools/skink-lsp/skink-lsp` binary.
+
+3. Install both local VSIX files, base language support first:
+
+   ```sh
+   code --install-extension /path/to/tools/editors/skink-vscode/skink-lang-0.6.3.vsix
+   code --install-extension /path/to/tools/editors/baby-skink-vscode/baby-skink-0.1.0.vsix
+   ```
+
+Do not rely on Marketplace dependency resolution for the local build; the
+`extensionDependencies` relationship is satisfied because the base extension
+is installed explicitly.
+
 ## Development
 
 ```sh
