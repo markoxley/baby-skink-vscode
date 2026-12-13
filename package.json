@@ -28,6 +28,7 @@
     "workspaceContains:**/skink.toml",
     "onLanguage:Skink",
     "onCommand:baby-skink.newProject",
+    "onCommand:baby-skink.configure",
     "onCommand:baby-skink.build",
     "onCommand:baby-skink.flash",
     "onCommand:baby-skink.monitor",
