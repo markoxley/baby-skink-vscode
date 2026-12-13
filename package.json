@@ -1,0 +1,133 @@
+{
+  "name": "baby-skink",
+  "displayName": "Baby-Skink Embedded Tools",
+  "description": "Board, build, flash, and serial-monitor workflow for Baby-Skink embedded Skink projects.",
+  "version": "0.1.0",
+  "publisher": "skink-lang",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Debuggers",
+    "Other"
+  ],
+  "keywords": [
+    "Skink",
+    "Baby-Skink",
+    "embedded",
+    "microcontroller",
+    "avr"
+  ],
+  "main": "./out/extension.js",
+  "extensionDependencies": [
+    "skink-lang.skink-lang"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/skink.toml",
+    "onLanguage:Skink",
+    "onCommand:baby-skink.newProject",
+    "onCommand:baby-skink.build",
+    "onCommand:baby-skink.flash",
+    "onCommand:baby-skink.monitor",
+    "onCommand:baby-skink.selectBoard",
+    "onCommand:baby-skink.selectPort"
+  ],
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "tsc -p . && mocha out/**/*.test.js",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^16.18.126",
+    "@types/vscode": "^1.74.0",
+    "@vscode/vsce": "^3.9.2",
+    "mocha": "^12.0.1",
+    "typescript": "^4.9.5"
+  },
+  "contributes": {
+    "configuration": {
+      "type": "object",
+      "title": "Baby-Skink",
+      "properties": {
+        "baby-skink.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the baby-skink compiler executable. If empty, PATH and common install locations are searched."
+        },
+        "baby-skink.showHostStatus": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the status-bar item in plain host Skink projects. Baby-Skink projects always show it."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "baby-skink.newProject",
+        "title": "New Baby-Skink Project",
+        "category": "Baby-Skink",
+        "icon": "$(add)"
+      },
+      {
+        "command": "baby-skink.selectBoard",
+        "title": "Select Board",
+        "category": "Baby-Skink",
+        "icon": "$(circuit-board)"
+      },
+      {
+        "command": "baby-skink.selectPort",
+        "title": "Select Serial Port",
+        "category": "Baby-Skink",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "baby-skink.configure",
+        "title": "Configure Board and Port",
+        "category": "Baby-Skink",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "baby-skink.build",
+        "title": "Build Firmware",
+        "category": "Baby-Skink",
+        "icon": "$(package)"
+      },
+      {
+        "command": "baby-skink.flash",
+        "title": "Flash Firmware",
+        "category": "Baby-Skink",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "baby-skink.monitor",
+        "title": "Open Serial Monitor",
+        "category": "Baby-Skink",
+        "icon": "$(terminal)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "baby-skink.selectBoard"
+        },
+        {
+          "command": "baby-skink.selectPort"
+        },
+        {
+          "command": "baby-skink.build"
+        },
+        {
+          "command": "baby-skink.flash"
+        },
+        {
+          "command": "baby-skink.monitor"
+        }
+      ]
+    }
+  }
+}

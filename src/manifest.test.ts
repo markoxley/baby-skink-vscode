@@ -1,0 +1,43 @@
+import * as assert from 'assert';
+import { hasBabySection, parseBabyManifest, upsertBabyKey } from './manifest';
+
+describe('baby-skink manifest helpers', () => {
+	it('parses board, port, and baud from the baby-skink section only', () => {
+		const parsed = parseBabyManifest('[package]\nname="x"\n\n[baby-skink]\nboard = "arduino/uno" # uno\nport = "/dev/ttyACM0"\nbaud = 57600\n', '/x/skink.toml', '/x');
+		assert.deepStrictEqual(parsed, {
+			manifestPath: '/x/skink.toml',
+			root: '/x',
+			board: 'arduino/uno',
+			port: '/dev/ttyACM0',
+			baud: 57600,
+		});
+	});
+
+	it('does not treat other sections as project markers', () => {
+		assert.strictEqual(hasBabySection('[package]\nname="x"\n'), false);
+		assert.strictEqual(hasBabySection('[baby-skink]\nboard="uno"\n'), true);
+	});
+
+	it('updates an existing key without disturbing the rest of the section', () => {
+		const input = '[baby-skink]\nboard = "old"\n# keep\nport = "/dev/null"\n\n[other]\nx = 1\n';
+		const output = upsertBabyKey(input, 'board', 'arduino/nano');
+		assert.ok(output.includes('board = "arduino/nano"'));
+		assert.ok(output.includes('# keep\nport = "/dev/null"'));
+		assert.ok(output.includes('\n[other]'));
+	});
+
+	it('inserts a missing key inside an existing baby-skink section', () => {
+		const output = upsertBabyKey('[baby-skink]\nboard = "uno"\n\n[other]\nx=1\n', 'port', '/dev/ttyUSB0');
+		assert.ok(output.indexOf('port = "/dev/ttyUSB0"') < output.indexOf('[other]'));
+	});
+
+	it('creates the section when the manifest has none', () => {
+		const output = upsertBabyKey('[package]\nname="x"\n', 'board', 'arduino/uno');
+		assert.ok(output.endsWith('[baby-skink]\nboard = "arduino/uno"\n'));
+	});
+
+	it('escapes TOML strings it writes', () => {
+		const output = upsertBabyKey('', 'port', 'odd\\path"quote');
+		assert.ok(output.includes('port = "odd\\\\path\\"quote"'));
+	});
+});
