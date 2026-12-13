@@ -118,14 +118,6 @@ rebuilding them. The Studio design doc should be updated to say so, and to
 use the `[baby-skink]` section for the compiler/board info rather than a
 separate `[studio]` section for the same thing.
 
-## Open decisions
-
-- Whether the plugin also handles plain Skink (host) projects, or only
-  baby-skink ones, leaving host work to `skink-vscode` alone.
-- Marketplace vs sideloaded distribution for the first version.
-- Minimum baby-skink CLI version the plugin requires (the CLI must be
-  stable first — this plugin waits on that, as the earlier MVP plan said).
-
 ## Decisions made
 
 - **Config shape (Mark, 13 Dec 2026):** a `[baby-skink]` section in
