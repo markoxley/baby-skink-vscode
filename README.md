@@ -35,16 +35,16 @@ workspace.
 
 ## Features
 
-- **New Baby-Skink Project** scaffolds `skink.toml` and a blink example.
+- **New Baby-Skink Project** scaffolds `skink.toml` and a portable `std/io` hello example.
 - **Select Board** lists boards with CLI-supplied vendor/MCU/flash metadata
   and writes `board` to `skink.toml`.
-- **Select Serial Port** uses `baby-skink --list-ports` and writes `port`.
+- **Select Serial Port** uses `baby-skink --list-ports`, supports manual device paths, and writes `port`.
 - **Build Firmware** runs the project-mode CLI build; artifacts default to
   `.baby-skink/build/firmware` plus the board's artifact suffix.
 - **Flash Firmware** runs `baby-skink --flash` in the project root.
 - **Open Serial Monitor** opens an integrated terminal running
   `baby-skink --monitor` at the manifest's port and baud rate.
-- The status bar shows board and port for the active Baby-Skink project and
+- The status bar shows board and port (or `no port`) for the active Baby-Skink project and
   opens the configuration picker when clicked.
 
 ## Commands

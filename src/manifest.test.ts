@@ -36,6 +36,18 @@ describe('baby-skink manifest helpers', () => {
 		assert.ok(output.endsWith('[baby-skink]\nboard = "arduino/uno"\n'));
 	});
 
+	it('does not mistake a quoted hash for a comment', () => {
+		const parsed = parseBabyManifest('[baby-skink]\nboard = "uno#fast" # real comment\n', '/x/skink.toml', '/x');
+		assert.strictEqual(parsed?.board, 'uno#fast');
+	});
+
+	it('preserves unrelated dependency sections and inline tables exactly', () => {
+		const input = '[package]\nname = "x"\n\n[baby-skink]\nboard = "uno"\n\n[dependencies]\nmod = { path = "../lib", version = "1.0#0" } # keep\n';
+		const output = upsertBabyKey(input, 'port', '/dev/ttyACM0');
+		assert.ok(output.includes('mod = { path = "../lib", version = "1.0#0" } # keep'));
+		assert.ok(output.indexOf('port = "/dev/ttyACM0"') < output.indexOf('[dependencies]'));
+	});
+
 	it('escapes TOML strings it writes', () => {
 		const output = upsertBabyKey('', 'port', 'odd\\path"quote');
 		assert.ok(output.includes('port = "odd\\\\path\\"quote"'));

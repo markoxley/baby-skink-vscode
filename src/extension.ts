@@ -7,6 +7,7 @@ import { BabyProjectManifest, parseBabyManifest, upsertBabyKey } from './manifes
 import { cliVersion, compareVersions } from './version';
 
 const MINIMUM_CLI_VERSION = '0.2.0';
+const MINIMUM_LSP_VERSION = '0.2.123';
 
 interface CliResult {
 	code: number;
@@ -17,10 +18,15 @@ interface CliResult {
 interface SkinkLanguageApi {
 	setBabySkinkConfiguration(config: { path: string; moduleHome?: string } | undefined): Promise<boolean>;
 	isLanguageServerRunning(): boolean;
+	getLanguageServerVersion?(): string | undefined;
 }
 
 let output: vscode.OutputChannel;
 let status: vscode.StatusBarItem;
+let workspaceProjects: BabyProjectManifest[] = [];
+let languageServerWarningShown = false;
+const buildsInProgress = new Set<string>();
+const monitorTerminals = new Map<string, vscode.Terminal>();
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
 	output = vscode.window.createOutputChannel('Baby-Skink');
@@ -39,7 +45,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		vscode.window.onDidChangeActiveTextEditor(() => refreshStatus()),
 		vscode.workspace.onDidSaveTextDocument((doc) => {
 			if (path.basename(doc.uri.fsPath) === 'skink.toml') {
-				refreshStatus();
+				void refreshWorkspaceProjects().then(refreshStatus);
+			}
+		}),
+		vscode.window.onDidCloseTerminal((terminal) => {
+			for (const [key, monitor] of monitorTerminals) {
+				if (monitor === terminal) {
+					monitorTerminals.delete(key);
+				}
 			}
 		}),
 		vscode.workspace.onDidChangeConfiguration((event) => {
@@ -55,12 +68,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/skink.toml');
 	context.subscriptions.push(
 		manifestWatcher,
-		manifestWatcher.onDidCreate(() => refreshStatus()),
-		manifestWatcher.onDidChange(() => refreshStatus()),
-		manifestWatcher.onDidDelete(() => refreshStatus()),
+		manifestWatcher.onDidCreate(() => void refreshWorkspaceProjects().then(refreshStatus)),
+		manifestWatcher.onDidChange(() => void refreshWorkspaceProjects().then(refreshStatus)),
+		manifestWatcher.onDidDelete(() => void refreshWorkspaceProjects().then(refreshStatus)),
 	);
 
 	await configureLanguageServer();
+	await refreshWorkspaceProjects();
 	refreshStatus();
 }
 
@@ -94,6 +108,32 @@ async function configureLanguageServer(): Promise<void> {
 	if (!configured) {
 		output.appendLine('baby-skink: language server configuration was stored, but skink-lsp is not currently running');
 	}
+	const serverVersion = typeof api.getLanguageServerVersion === 'function' ? api.getLanguageServerVersion() : undefined;
+	if (!languageServerWarningShown && (!serverVersion || compareVersions(serverVersion, MINIMUM_LSP_VERSION) < 0)) {
+		languageServerWarningShown = true;
+		const found = serverVersion ? `found ${serverVersion}` : 'the server version is unavailable';
+		output.appendLine(`baby-skink: project-aware language support requires skink-lsp ${MINIMUM_LSP_VERSION}+; ${found}`);
+		vscode.window.showWarningMessage(`Baby-Skink project-aware completion and diagnostics require skink-lsp ${MINIMUM_LSP_VERSION}+; ${found}. Build, flash, and monitor commands still work.`);
+	}
+}
+
+// refreshWorkspaceProjects conservatively enumerates manifests in the open
+// workspace. The cap keeps very large repositories responsive; nearest-
+// manifest resolution for the active editor is still exact and independent.
+async function refreshWorkspaceProjects(): Promise<void> {
+	const uris = await vscode.workspace.findFiles(
+		'**/skink.toml',
+		'**/{.git,node_modules,.baby-skink,out,dist}/**',
+		100,
+	);
+	const projects: BabyProjectManifest[] = [];
+	for (const uri of uris) {
+		const project = parseManifestFile(uri.fsPath);
+		if (project) {
+			projects.push(project);
+		}
+	}
+	workspaceProjects = projects;
 }
 
 function resolveBabySkinkCli(): string | undefined {
@@ -219,16 +259,20 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-function findProjectForFile(filePath: string): BabyProjectManifest | undefined {
+function parseManifestFile(manifestPath: string): BabyProjectManifest | undefined {
+	try {
+		return parseBabyManifest(fs.readFileSync(manifestPath, 'utf8'), manifestPath, path.dirname(manifestPath));
+	} catch (_) {
+		return undefined;
+	}
+}
+
+export function nearestManifestPath(filePath: string): string | undefined {
 	let dir = path.dirname(filePath);
 	for (;;) {
 		const manifestPath = path.join(dir, 'skink.toml');
 		if (fs.existsSync(manifestPath)) {
-			try {
-				return parseBabyManifest(fs.readFileSync(manifestPath, 'utf8'), manifestPath, dir);
-			} catch (_) {
-				return undefined;
-			}
+			return manifestPath;
 		}
 		const parent = path.dirname(dir);
 		if (parent === dir) {
@@ -238,21 +282,35 @@ function findProjectForFile(filePath: string): BabyProjectManifest | undefined {
 	}
 }
 
+export function findProjectForFile(filePath: string): BabyProjectManifest | undefined {
+	const manifestPath = nearestManifestPath(filePath);
+	return manifestPath ? parseManifestFile(manifestPath) : undefined;
+}
+
 function activeProject(): BabyProjectManifest | undefined {
 	const editor = vscode.window.activeTextEditor;
 	if (editor && editor.document.uri.scheme === 'file' && editor.document.languageId.toLowerCase() === 'skink') {
-		const project = findProjectForFile(editor.document.uri.fsPath);
-		if (project) {
-			return project;
+		const manifestPath = nearestManifestPath(editor.document.uri.fsPath);
+		if (manifestPath) {
+			// A nearest host-only manifest is an explicit project boundary. It
+			// must not fall back to an outer or workspace-wide Baby-Skink project.
+			return parseManifestFile(manifestPath);
 		}
 	}
-	for (const folder of vscode.workspace.workspaceFolders || []) {
-		const project = findProjectForFile(path.join(folder.uri.fsPath, 'main.skink'));
-		if (project) {
-			return project;
-		}
+	if (workspaceProjects.length === 1) {
+		return workspaceProjects[0];
 	}
 	return undefined;
+}
+
+export function babyStatusText(project: BabyProjectManifest): string {
+	const board = project.board || 'no board';
+	const port = project.port || 'no port';
+	return `$(chip) Baby-Skink: ${board} · ${port}`;
+}
+
+export function scaffoldMainSource(): string {
+	return `module main\n\nimport "std/io"\n\nfn main() -> int {\n    io.PrintLine("hello from baby-skink")\n    return 0\n}\n`;
 }
 
 function refreshStatus(): void {
@@ -268,9 +326,7 @@ function refreshStatus(): void {
 		}
 		return;
 	}
-	const board = project.board || 'no board';
-	const port = project.port ? ` · ${project.port}` : '';
-	status.text = `$(chip) Baby-Skink: ${board}${port}`;
+	status.text = babyStatusText(project);
 	status.tooltip = `${project.manifestPath}\nClick to configure board and port`;
 	status.show();
 }
@@ -345,7 +401,8 @@ async function pickBoard(cli: string): Promise<string | undefined> {
 		const info = await boardInfo(cli, board);
 		const vendor = info.get('vendor') || info.get('family') || '';
 		const mcu = info.get('mcu') || '';
-		const flash = info.get('flash_tool') ? `flash: ${info.get('flash_tool')}` : 'not flashable';
+		const compileOnly = !info.get('flash_tool');
+		const flash = compileOnly ? 'compile-only target' : `flash: ${info.get('flash_tool')}`;
 		return {
 			label: board,
 			description: [vendor, mcu].filter(Boolean).join(' · '),
@@ -363,6 +420,13 @@ async function pickBoard(cli: string): Promise<string | undefined> {
 async function writeBabyKey(project: BabyProjectManifest, key: 'board' | 'port' | 'baud', value: string | number): Promise<void> {
 	const text = fs.existsSync(project.manifestPath) ? fs.readFileSync(project.manifestPath, 'utf8') : '';
 	fs.writeFileSync(project.manifestPath, upsertBabyKey(text, key, value));
+	const updated = parseManifestFile(project.manifestPath);
+	if (updated) {
+		workspaceProjects = workspaceProjects.map((candidate) => candidate.manifestPath === updated.manifestPath ? updated : candidate);
+		if (!workspaceProjects.some((candidate) => candidate.manifestPath === updated.manifestPath)) {
+			workspaceProjects.push(updated);
+		}
+	}
 	refreshStatus();
 }
 
@@ -392,16 +456,28 @@ async function selectPort(): Promise<void> {
 		return;
 	}
 	const ports = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-	if (ports.length === 0) {
-		vscode.window.showInformationMessage('No serial ports were detected.');
-		return;
-	}
-	const picked = await vscode.window.showQuickPick(ports, { placeHolder: 'Select the serial port' });
+	const manual = '$(pencil) Enter port path manually…';
+	const items = ports.length > 0 ? [...ports, manual] : [manual];
+	const picked = await vscode.window.showQuickPick(items, {
+		placeHolder: ports.length > 0 ? 'Select the serial port' : 'No serial ports detected; enter a path manually',
+	});
 	if (!picked) {
 		return;
 	}
-	await writeBabyKey(project, 'port', picked);
-	vscode.window.showInformationMessage(`Baby-Skink serial port set to ${picked}.`);
+	let port = picked;
+	if (picked === manual) {
+		const entered = await vscode.window.showInputBox({
+			prompt: 'Enter the serial device path',
+			placeHolder: '/dev/ttyUSB0',
+			validateInput: (value) => value.trim() ? undefined : 'A serial device path is required',
+		});
+		if (!entered) {
+			return;
+		}
+		port = entered.trim();
+	}
+	await writeBabyKey(project, 'port', port);
+	vscode.window.showInformationMessage(`Baby-Skink serial port set to ${port}.`);
 }
 
 async function configureProject(): Promise<void> {
@@ -438,15 +514,28 @@ async function buildFirmware(): Promise<boolean> {
 	if (!project || !cli) {
 		return false;
 	}
+	if (buildsInProgress.has(project.root)) {
+		vscode.window.showWarningMessage('A Baby-Skink build is already running for this project.');
+		return false;
+	}
+	buildsInProgress.add(project.root);
 	output.clear();
 	output.show(true);
 	output.appendLine(`$ baby-skink   # cwd: ${project.root}`);
-	const result = await runProcess(cli, [], project.root);
+	let result: CliResult;
+	try {
+		result = await runProcess(cli, [], project.root);
+	} finally {
+		buildsInProgress.delete(project.root);
+	}
 	if (result.code === 0) {
 		vscode.window.showInformationMessage('Baby-Skink firmware build succeeded.');
 		return true;
 	}
-	vscode.window.showErrorMessage(`Baby-Skink build failed with status ${result.code}. See the Baby-Skink output.`);
+	const action = await vscode.window.showErrorMessage(`Baby-Skink build failed with status ${result.code}.`, 'Show Log');
+	if (action) {
+		output.show(true);
+	}
 	return false;
 }
 
@@ -470,7 +559,10 @@ async function flashFirmware(): Promise<void> {
 	if (result.code === 0) {
 		vscode.window.showInformationMessage(`Baby-Skink firmware flashed to ${project.port}.`);
 	} else {
-		vscode.window.showErrorMessage(`Baby-Skink flash failed with status ${result.code}. See the Baby-Skink output.`);
+		const action = await vscode.window.showErrorMessage(`Baby-Skink flash failed with status ${result.code}.`, 'Show Log');
+		if (action) {
+			output.show(true);
+		}
 	}
 }
 
@@ -487,17 +579,22 @@ async function openMonitor(): Promise<void> {
 		}
 		return;
 	}
+	const key = `${project.root}\n${project.port}\n${project.baud || 115200}`;
+	const existing = monitorTerminals.get(key);
+	if (existing) {
+		existing.show();
+		return;
+	}
 	const terminal = vscode.window.createTerminal({
 		name: `Baby-Skink Monitor (${project.port})`,
 		cwd: project.root,
+		shellPath: cli,
+		shellArgs: ['--monitor'],
 	});
+	monitorTerminals.set(key, terminal);
 	terminal.show();
-	terminal.sendText(`${shellQuote(cli)} --monitor`);
 }
 
-function shellQuote(value: string): string {
-	return `'${value.replace(/'/g, `'\\''`)}'`;
-}
 
 async function newProject(): Promise<void> {
 	const folder = await pickWorkspaceFolder();
@@ -522,7 +619,7 @@ async function newProject(): Promise<void> {
 
 	const mainPath = path.join(root, 'main.skink');
 	if (!fs.existsSync(mainPath)) {
-		fs.writeFileSync(mainPath, `module main\n\nimport "mcu/gpio"\nimport "mcu/timer"\n\n// Blink the onboard LED once per second. Pin 13 is correct for the\n// classic Arduino AVR boards; adjust it for other board families.\nfn main() -> int {\n    gpio.Mode(13, gpio.PIN_OUTPUT)\n    for {\n        gpio.Write(13, gpio.HIGH)\n        timer.DelayMs(500)\n        gpio.Write(13, gpio.LOW)\n        timer.DelayMs(500)\n    }\n    return 0\n}\n`);
+		fs.writeFileSync(mainPath, scaffoldMainSource());
 	}
 	refreshStatus();
 	const doc = await vscode.workspace.openTextDocument(mainPath);
