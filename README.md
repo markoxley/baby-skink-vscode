@@ -90,8 +90,10 @@ For a local development install, install all three pieces explicitly:
    make -C /path/to/tools/skink-lsp install PREFIX="$HOME/.local/skink"
    ```
 
-   Alternatively set VS Code's `skink.lspPath` directly to the freshly built
-   `tools/skink-lsp/skink-lsp` binary.
+   Then either add `$HOME/.local/skink/bin` to `PATH` or set VS Code's
+   `skink.lspPath` to `$HOME/.local/skink/bin/skink-lsp`. Alternatively set
+   `skink.lspPath` directly to the freshly built `tools/skink-lsp/skink-lsp`
+   binary.
 
 3. Install both local VSIX files, base language support first:
 
