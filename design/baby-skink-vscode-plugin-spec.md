@@ -132,3 +132,18 @@ separate `[studio]` section for the same thing.
   `skink.toml` — board, port, and anything else baby-skink needs lives
   there. One manifest file with sections, not multiple config files. The
   section's presence is what marks a folder as a Baby-Skink project.
+- **Host-project UI (Mark, 13 Dec 2026):** the extension is Baby-Skink-first.
+  Host Skink editing remains the responsibility of `skink-vscode`; the
+  Baby-Skink status item is hidden outside `[baby-skink]` projects unless the
+  user opts into `baby-skink.showHostStatus`.
+- **Distribution (Mark, 13 Dec 2026):** the first artifact is a local,
+  sideloaded VSIX. Marketplace publication is explicitly out of scope for the
+  MVP.
+- **CLI floor (Mark, 13 Dec 2026):** the extension requires baby-skink 0.2.0
+  or newer because that release introduces project-manifest mode,
+  `--list-ports`, `--print-module-home`, editor board metadata, and
+  `--monitor`.
+- **Serial implementation (Mark, 13 Dec 2026):** serial I/O lives in the
+  baby-skink CLI's POSIX helper (`baby-skink-serial`); the extension opens
+  the CLI monitor in an integrated terminal rather than using a TypeScript
+  serial library.
