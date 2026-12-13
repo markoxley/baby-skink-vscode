@@ -83,17 +83,6 @@ export function deactivate(): void {
 }
 
 async function configureLanguageServer(): Promise<void> {
-	const cli = resolveBabySkinkCli();
-	if (!cli) {
-		return;
-	}
-	// Do not configure the LSP with a pre-0.2 CLI: it lacks the project
-	// contract and would silently produce host-mode embedded diagnostics.
-	if (!(await cliMeetsMinimum(cli))) {
-		output.appendLine(`baby-skink: ${cli} is missing or older than ${MINIMUM_CLI_VERSION}; language-server integration disabled`);
-		vscode.window.showWarningMessage(`Baby-Skink language support requires baby-skink ${MINIMUM_CLI_VERSION}+; the CLI at ${cli} is unavailable or too old.`);
-		return;
-	}
 	const extension = vscode.extensions.getExtension('skink-lang.skink-lang');
 	if (!extension) {
 		vscode.window.showWarningMessage('Baby-Skink requires the skink-lang.skink-lang extension for language support.');
@@ -102,6 +91,21 @@ async function configureLanguageServer(): Promise<void> {
 	const api = await extension.activate() as SkinkLanguageApi | undefined;
 	if (!api || typeof api.setBabySkinkConfiguration !== 'function') {
 		vscode.window.showWarningMessage('The installed Skink extension does not expose the Baby-Skink language-server API. Update skink-lang to the local 0.6.3+ build.');
+		return;
+	}
+
+	const cli = resolveBabySkinkCli();
+	if (!cli) {
+		await api.setBabySkinkConfiguration(undefined);
+		output.appendLine('baby-skink: CLI not found; language-server integration disabled');
+		return;
+	}
+	// Do not configure the LSP with a pre-0.2 CLI: it lacks the project
+	// contract and would silently produce host-mode embedded diagnostics.
+	if (!(await cliMeetsMinimum(cli))) {
+		await api.setBabySkinkConfiguration(undefined);
+		output.appendLine(`baby-skink: ${cli} is missing or older than ${MINIMUM_CLI_VERSION}; language-server integration disabled`);
+		vscode.window.showWarningMessage(`Baby-Skink language support requires baby-skink ${MINIMUM_CLI_VERSION}+; the CLI at ${cli} is unavailable or too old.`);
 		return;
 	}
 	const configured = await api.setBabySkinkConfiguration({ path: cli });
