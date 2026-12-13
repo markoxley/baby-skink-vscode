@@ -9,3 +9,5 @@ node_modules/**
 design/**
 out/**/*.test.js
 out/**/*.test.js.map
+
+.mocharc.js
