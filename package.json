@@ -58,8 +58,9 @@
       "properties": {
         "baby-skink.cliPath": {
           "type": "string",
+          "scope": "machine",
           "default": "",
-          "description": "Path to the baby-skink compiler executable. If empty, PATH and common install locations are searched."
+          "description": "Path to the baby-skink compiler executable. If empty, PATH and common install locations are searched. User settings only — workspace settings cannot override this."
         },
         "baby-skink.showHostStatus": {
           "type": "boolean",
